@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}My Lists — TaskFlow{% endblock %}
+
+{% block content %}
+<div class="workspace">
+  <!-- Sidebar: Lists -->
+  <aside class="sidebar" aria-label="Your to-do lists">
+    <div class="sidebar-header">
+      <h2>My Lists</h2>
+    </div>
+
+    <form action="{{ url_for('create_list') }}" method="POST" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input
+        type="text"
+        name="name"
+        placeholder="New list name..."
+        aria-label="New list name"
+        maxlength="120"
+        required
+      >
+      <button type="submit" class="btn btn-primary">Add</button>
+    </form>
+
+    {% if lists %}
+      <ul class="list-nav">
+        {% for lst in lists %}
+          <li class="list-nav-item {% if active_list and lst.id == active_list.id %}active{% endif %}">
+            <a href="{{ url_for('dashboard', list_id=lst.id) }}" class="list-link">
+              <span class="list-name">{{ lst.name }}</span>
+              <span class="badge" title="{{ lst.open_count }} open item(s)">{{ lst.open_count }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted empty-hint">Create your first list above to get started.</p>
+    {% endif %}
+  </aside>
+
+  <!-- Main Panel: Active List Items -->
+  <section class="main-panel">
+    {% if active_list %}
+      <div class="list-header">
+        <div>
+          <h1 id="active-list-title">{{ active_list.name }}</h1>
+          <p class="muted">{{ active_list.open_count }} open {{ 'item' if active_list.open_count == 1 else 'items' }}</p>
+        </div>
+        <div class="list-actions">
+          <button type="button" class="btn btn-secondary" id="toggle-rename-btn">Rename</button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            id="open-delete-modal-btn"
+            data-list-name="{{ active_list.name }}"
+          >Delete list</button>
+        </div>
+      </div>
+
+      <!-- Hidden Inline Rename Form -->
+      <form
+        id="rename-list-form"
+        action="{{ url_for('rename_list', list_id=active_list.id) }}"
+        method="POST"
+        class="inline-form rename-box hidden"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input
+          type="text"
+          name="name"
+          value="{{ active_list.name }}"
+          aria-label="Rename list"
+          maxlength="120"
+          required
+        >
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" class="btn btn-ghost" id="cancel-rename-btn">Cancel</button>
+      </form>
+
+      <!-- Add Item Form -->
+      <form action="{{ url_for('create_item', list_id=active_list.id) }}" method="POST" class="inline-form add-item-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="status" value="{{ status_filter }}">
+        <input
+          type="text"
+          name="text"
+          placeholder="Add a new to-do item..."
+          aria-label="Add a new to-do item"
+          maxlength="500"
+          required
+        >
+        <button type="submit" class="btn btn-primary">Add item</button>
+      </form>
+
+      <!-- Filter Tabs + Clear Completed -->
+      <div class="toolbar">
+        <div class="filters" role="tablist" aria-label="Filter items">
+          <a
+            href="{{ url_for('dashboard', list_id=active_list.id, status='all') }}"
+            class="filter-tab {% if status_filter == 'all' %}active{% endif %}"
+          >All</a>
+          <a
+            href="{{ url_for('dashboard', list_id=active_list.id, status='open') }}"
+            class="filter-tab {% if status_filter == 'open' %}active{% endif %}"
+          >Open</a>
+          <a
+            href="{{ url_for('dashboard', list_id=active_list.id, status='done') }}"
+            class="filter-tab {% if status_filter == 'done' %}active{% endif %}"
+          >Done</a>
+        </div>
+
+        {% if done_count > 0 %}
+          <form action="{{ url_for('clear_completed', list_id=active_list.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ status_filter }}">
+            <button type="submit" class="btn btn-ghost btn-sm">Clear completed ({{ done_count }})</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <!-- Items List -->
+      {% if items %}
+        <ul class="item-list">
+          {% for item in items %}
+            <li class="item-row {% if item.is_done %}is-done{% endif %}" data-item-id="{{ item.id }}">
+              <div class="item-view">
+                <form action="{{ url_for('toggle_item', item_id=item.id) }}" method="POST" class="toggle-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="status" value="{{ status_filter }}">
+                  <button
+                    type="submit"
+                    class="checkbox-btn {% if item.is_done %}checked{% endif %}"
+                    aria-label="{{ 'Mark as not done' if item.is_done else 'Mark as done' }}"
+                    aria-pressed="{{ 'true' if item.is_done else 'false' }}"
+                  >{% if item.is_done %}✓{% endif %}</button>
+                </form>
+
+                <span class="item-text">{{ item.text }}</span>
+
+                <div class="item-actions">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm edit-item-btn"
+                    data-target="edit-form-{{ item.id }}"
+                  >Edit</button>
+                  <form action="{{ url_for('delete_item', item_id=item.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="status" value="{{ status_filter }}">
+                    <button type="submit" class="btn btn-ghost btn-sm danger-text" aria-label="Delete item">Delete</button>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Inline Item Edit Form -->
+              <form
+                id="edit-form-{{ item.id }}"
+                action="{{ url_for('edit_item', item_id=item.id) }}"
+                method="POST"
+                class="inline-form item-edit-form hidden"
+              >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="{{ status_filter }}">
+                <input type="text" name="text" value="{{ item.text }}" aria-label="Edit item text" maxlength="500" required>
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                <button type="button" class="btn btn-ghost btn-sm cancel-edit-btn">Cancel</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted empty-hint">
+          {% if status_filter == 'open' %}
+            No open items left in this list.
+          {% elif status_filter == 'done' %}
+            No completed items yet.
+          {% else %}
+            This list is empty. Add your first item above.
+          {% endif %}
+        </p>
+      {% endif %}
+
+      <!-- Delete List Confirmation Modal -->
+      <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div class="modal-card">
+          <h2 id="delete-modal-title">Delete "{{ active_list.name }}"?</h2>
+          <p class="muted">This will permanently remove the list and all items inside it. This action cannot be undone.</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="cancel-delete-modal-btn">Cancel</button>
+            <form action="{{ url_for('delete_list', list_id=active_list.id) }}" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger">Yes, delete list</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h1>No lists yet</h1>
+        <p class="muted">Create your first to-do list in the panel on the left to start tracking tasks.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Toggle rename list form
+  const renameBtn = document.getElementById("toggle-rename-btn");
+  const renameForm = document.getElementById("rename-list-form");
+  const cancelRenameBtn = document.getElementById("cancel-rename-btn");
+
+  if (renameBtn && renameForm) {
+    renameBtn.addEventListener("click", () => {
+      renameForm.classList.toggle("hidden");
+      if (!renameForm.classList.contains("hidden")) {
+        renameForm.querySelector('input[name="name"]').focus();
+      }
+    });
+    cancelRenameBtn.addEventListener("click", () => renameForm.classList.add("hidden"));
+  }
+
+  // Delete list confirmation modal
+  const openDeleteBtn = document.getElementById("open-delete-modal-btn");
+  const deleteModal = document.getElementById("delete-modal");
+  const cancelDeleteBtn = document.getElementById("cancel-delete-modal-btn");
+
+  if (openDeleteBtn && deleteModal) {
+    openDeleteBtn.addEventListener("click", () => deleteModal.classList.remove("hidden"));
+    cancelDeleteBtn.addEventListener("click", () => deleteModal.classList.add("hidden"));
+    deleteModal.addEventListener("click", (e) => {
+      if (e.target === deleteModal) deleteModal.classList.add("hidden");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") deleteModal.classList.add("hidden");
+    });
+  }
+
+  // Inline item editing
+  document.querySelectorAll(".edit-item-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const row = btn.closest(".item-row");
+      row.querySelector(".item-view").classList.add("hidden");
+      const editForm = document.getElementById(btn.dataset.target);
+      editForm.classList.remove("hidden");
+      const input = editForm.querySelector('input[name="text"]');
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+  });
+
+  document.querySelectorAll(".cancel-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const row = btn.closest(".item-row");
+      row.querySelector(".item-edit-form").classList.add("hidden");
+      row.querySelector(".item-view").classList.remove("hidden");
+    });
+  });
+</script>
+{% endblock %}
+
+

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sign Up' if mode == 'signup' else 'Log In' }} — TaskFlow{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <h1>{{ 'Create your account' if mode == 'signup' else 'Welcome back' }}</h1>
+  <p class="muted">
+    {{ 'Start organizing your tasks across any device.' if mode == 'signup' else 'Log in to view and manage your lists.' }}
+  </p>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="POST" novalidate class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="email">Email</label>
+    <input
+      id="email"
+      name="email"
+      type="email"
+      value="{{ email }}"
+      placeholder="you@example.com"
+      autocomplete="email"
+      autofocus
+    >
+
+    <label for="password">Password</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      placeholder="{{ 'At least 8 characters' if mode == 'signup' else 'Enter your password' }}"
+      autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}"
+    >
+
+    <button type="submit" class="btn btn-primary btn-full">
+      {{ 'Sign up' if mode == 'signup' else 'Log in' }}
+    </button>
+  </form>
+
+  <p class="auth-switch">
+    {% if mode == 'signup' %}
+      Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+    {% else %}
+      New here? <a href="{{ url_for('signup') }}">Create an account</a>
+    {% endif %}
+  </p>
+</section>
+{% endblock %}
+
+
